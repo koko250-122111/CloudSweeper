@@ -1,0 +1,18 @@
+[package]
+name = "cs-features"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "CloudSweeper exact local PCA features: normals, surface variation, density"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+cs-index = { path = "../cs-index" }
+wasm-bindgen = "0.2"
+
+[dev-dependencies]
+nalgebra = "0.33"

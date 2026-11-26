@@ -1,0 +1,62 @@
+# Dependencies & build caches
+node_modules/
+**/node_modules/
+core/target/
+**/pkg-web/
+**/pkg-node/
+app/.test_bundles/
+.vite/
+__pycache__/
+.pytest_cache/
+*.tsbuildinfo
+*.map
+*.log
+*.tmp
+*.bak
+*~
+
+# OS noise
+.DS_Store
+Thumbs.db
+
+# Internal documents (kept local, never public)
+PROJECT_HANDOVER.md
+ORIGINALITY_PROOF.md
+*.internal.md
+/specs/
+
+# Private scan data and derived private artifacts
+/public-data/
+*.las
+*.laz
+*.ply
+*.cloud
+!app/public/data/demo-public-v1.cloud
+!app/dist/data/demo-public-v1.cloud
+app/public/data/demo.cloud
+app/public/data/demo.json
+app/dist/data/demo.cloud
+app/dist/data/demo.json
+
+# Experimental tools and generated outputs (recorder is public)
+/app/tools/*
+!/app/tools/record-demo.mjs
+
+# Private experiment reports and post drafts
+core/spike/
+docs/post_images/
+docs/tianchi_*
+docs/live_snapshot.txt
+docs/screenshots/demo.mp4
+
+# Old snapshots / previews / test captures
+/backups/
+/preview/
+/release-snapshots/
+/shots/
+/tools/
+
+# Release artifacts / local tooling
+_release_stage/
+*.zip
+/pack-release.ps1

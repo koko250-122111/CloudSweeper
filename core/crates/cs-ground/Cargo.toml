@@ -1,0 +1,14 @@
+[package]
+name = "cs-ground"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "CloudSweeper local raster ground segmentation and height-above-ground"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasm-bindgen = "0.2"

@@ -1,0 +1,10 @@
+[package]
+name = "cs-io"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "CloudSweeper LAS reader with local recentering for f32 kernels"
+publish = false
+
+[dependencies]

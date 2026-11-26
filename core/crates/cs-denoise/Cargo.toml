@@ -1,0 +1,21 @@
+[package]
+name = "cs-denoise"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "CloudSweeper exact SOR/ROR denoising with elevation-mode evidence"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+cs-features = { path = "../cs-features" }
+cs-index = { path = "../cs-index" }
+cs-io = { path = "../cs-io" }
+wasm-bindgen = "0.2"
+
+[[bin]]
+name = "day4-eval"
+path = "src/bin/day4_eval.rs"

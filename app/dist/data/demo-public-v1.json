@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "name": "LA Downtown · 公开点云演示",
+  "source": {
+    "device": "公开点云 · LA Downtown",
+    "rawPoints": 126971,
+    "frames": 0,
+    "duration": "—",
+    "pathLength": "—",
+    "scanDate": "—"
+  },
+  "count": 29925,
+  "bytesPerPoint": 8,
+  "layout": [
+    "x:uint16",
+    "y:uint16",
+    "z:uint16",
+    "intensity:uint8",
+    "reserved:uint8"
+  ],
+  "quantization": {
+    "min": [
+      -700.43,
+      -700.45,
+      75.52
+    ],
+    "max": [
+      700.37,
+      700.42,
+      850.67
+    ]
+  },
+  "bounds": {
+    "min": [
+      -699.93,
+      -699.95,
+      76.02
+    ],
+    "max": [
+      699.87,
+      699.92,
+      850.17
+    ]
+  },
+  "floorZ": 95.37,
+  "voxelSize": 0.8,
+  "presentation": {
+    "high": {
+      "name": "高处建筑层",
+      "subtitle": "城市高层 · 高于地面 495.5 m",
+      "reason": "位于扫描顶部的连续高层结构，与下方街区存在高度间隔；俯视浏览时容易遮挡街区。清理前请先定位确认。"
+    }
+  },
+  "candidates": [],
+  "generatedAt": "2026-11-25"
+}

@@ -1,0 +1,17 @@
+{
+  "name": "cs-denoise",
+  "type": "module",
+  "description": "CloudSweeper exact SOR/ROR denoising with elevation-mode evidence",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "files": [
+    "cs_denoise_bg.wasm",
+    "cs_denoise.js",
+    "cs_denoise.d.ts"
+  ],
+  "main": "cs_denoise.js",
+  "types": "cs_denoise.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

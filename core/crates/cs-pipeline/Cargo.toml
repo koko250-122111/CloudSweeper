@@ -1,0 +1,14 @@
+[package]
+name = "cs-pipeline"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "CloudSweeper end-to-end ground, denoise, and mask pipeline"
+publish = false
+
+[dependencies]
+cs-denoise = { path = "../cs-denoise" }
+cs-ground = { path = "../cs-ground" }
+cs-index = { path = "../cs-index" }
+cs-io = { path = "../cs-io" }

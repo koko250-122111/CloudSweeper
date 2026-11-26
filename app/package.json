@@ -1,0 +1,30 @@
+{
+  "name": "cloudsweeper",
+  "private": true,
+  "version": "2.0.0",
+  "description": "点云清道夫 CloudSweeper：浏览器内 LAS/PLY 点云清理工作台",
+  "type": "module",
+  "scripts": {
+    "sync:wasm": "node scripts/sync-wasm.mjs",
+    "predev": "npm run sync:wasm",
+    "dev": "vite --host 127.0.0.1",
+    "prebuild": "npm run sync:wasm",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "three": "^0.171.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.171.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "terser": "^5.51.4",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}

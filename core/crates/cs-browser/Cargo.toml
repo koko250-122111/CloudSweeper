@@ -1,0 +1,17 @@
+[package]
+name = "cs-browser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "CloudSweeper browser vertical slice: index, local ground, tile EMS"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+cs-denoise = { path = "../cs-denoise" }
+cs-ground = { path = "../cs-ground" }
+cs-index = { path = "../cs-index" }
+wasm-bindgen = "0.2"

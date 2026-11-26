@@ -1,0 +1,17 @@
+{
+  "name": "cs-browser",
+  "type": "module",
+  "description": "CloudSweeper browser vertical slice: index, local ground, tile EMS",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "files": [
+    "cs_browser_bg.wasm",
+    "cs_browser.js",
+    "cs_browser.d.ts"
+  ],
+  "main": "cs_browser.js",
+  "types": "cs_browser.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

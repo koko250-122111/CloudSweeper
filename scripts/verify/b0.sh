@@ -6,33 +6,34 @@ echo "== repo =="
 git rev-parse --abbrev-ref HEAD
 git log --oneline -1
 
-echo "== B0 commit in history =="
-if ! git log --oneline -50 | grep -q 'demo dataset switcher'; then
-  echo "FAIL: B0 commit not found in last 50 commits"; exit 1
+B0=$(git log --format=%H --grep='^feat: demo dataset switcher' -1)
+if [ -z "$B0" ]; then
+  echo "FAIL: B0 commit not found"; exit 1
 fi
-echo "ok"
+echo "== B0 commit =="
+git log --oneline -1 "$B0"
 
-echo "== no data files in HEAD tree =="
-if git ls-tree -r HEAD --name-only | grep -Ei '\.(las|laz|ply|cloud)$' | grep -v 'demo-public-v1\.cloud'; then
-  echo "FAIL: non-public data file tracked in HEAD"; exit 1
+echo "== no data files in B0 tree =="
+if git ls-tree -r "$B0" --name-only | grep -Ei '\.(las|laz|ply|cloud)$' | grep -v 'demo-public-v1\.cloud'; then
+  echo "FAIL: non-public data file tracked in B0"; exit 1
 fi
 echo "ok"
 
 echo "== no private demo assets by name =="
-if git ls-tree -r HEAD --name-only | grep -E 'demo-indoor-10m|demo-slice-50k'; then
+if git ls-tree -r "$B0" --name-only | grep -E 'demo-indoor-10m|demo-slice-50k'; then
   echo "FAIL: private demo asset name tracked"; exit 1
 fi
 echo "ok"
 
 echo "== no contracts/docs/adr in B0 commit =="
-if git show --name-only --format="" HEAD | grep -E '^(contracts|docs/adr)/'; then
+if git show --name-only --format="" "$B0" | grep -E '^(contracts|docs/adr)/'; then
   echo "FAIL: contracts or adr leaked into B0"; exit 1
 fi
 echo "ok"
 
 echo "== no private paths in B0 diff =="
-if git show HEAD -- . | grep -E 'D:/9a/|CHC_|WhiteCloud'; then
-  echo "FAIL: private path in commit"; exit 1
+if git show "$B0" -- . | grep -E 'D:/9a/|CHC_|WhiteCloud'; then
+  echo "FAIL: private path in B0 commit"; exit 1
 fi
 echo "ok"
 

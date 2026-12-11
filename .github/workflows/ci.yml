@@ -1,0 +1,111 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24"
+  WASM_PACK_VERSION: "0.15.1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+
+      - name: Install wasm-pack ${{ env.WASM_PACK_VERSION }}
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack@${{ env.WASM_PACK_VERSION }}
+
+      - name: Cache wasm packages
+        id: wasm-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            core/crates/cs-browser/pkg-web
+            core/crates/cs-denoise/pkg-web
+          key: wasm-${{ runner.os }}-wp${{ env.WASM_PACK_VERSION }}-${{ hashFiles('core/Cargo.lock', 'core/crates/**/*.rs', 'core/crates/*/Cargo.toml', 'core/crates/*/build.rs') }}
+          restore-keys: |
+            wasm-${{ runner.os }}-wp${{ env.WASM_PACK_VERSION }}-
+
+      - name: Report wasm cache
+        if: always()
+        run: echo "wasm-cache-hit=${{ steps.wasm-cache.outputs.cache-hit }}"
+
+      - name: Build wasm
+        if: steps.wasm-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          rm -rf core/crates/cs-browser/pkg-web core/crates/cs-denoise/pkg-web
+          (cd core/crates/cs-browser && wasm-pack build --release --no-opt --target web --out-dir pkg-web)
+          (cd core/crates/cs-denoise && wasm-pack build --release --no-opt --target web --out-dir pkg-web)
+
+      - name: Rust tests
+        run: cd core && cargo test
+
+      - name: Install deps
+        run: cd app && npm ci
+
+      - name: Contract & bench tests (conditional)
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+
+          node -p "process.features.typescript" | grep -qx strip || {
+            echo "type stripping unavailable on $(node --version)"; exit 1;
+          }
+
+          dirs=()
+          if [ -d app/scripts/bench/__tests__ ]; then dirs+=("app/scripts/bench/__tests__"); fi
+          if [ -d contracts/__tests__ ]; then dirs+=("contracts/__tests__"); fi
+
+          if [ ${#dirs[@]} -eq 0 ]; then
+            echo "no test dirs yet (CS-310 / contracts not merged); skipping node --test"
+            exit 0
+          fi
+
+          ran=0
+          for d in "${dirs[@]}"; do
+            files=("$d"/*.test.mjs)
+            if [ ${#files[@]} -eq 0 ]; then
+              echo "skip: no *.test.mjs in $d"
+              continue
+            fi
+            echo "run: node --test ${files[*]}"
+            node --test "${files[@]}"
+            ran=1
+          done
+
+          if [ "$ran" -eq 0 ]; then
+            echo "no test files found in existing dirs; nothing to run"
+          fi
+
+      - name: Frontend build
+        run: cd app && npm run build

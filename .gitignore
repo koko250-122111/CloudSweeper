@@ -38,6 +38,16 @@ app/public/data/demo.json
 app/dist/data/demo.cloud
 app/dist/data/demo.json
 
+# Sanitized D0 demos: local-only for Qoder Sites, never GitHub
+app/public/data/demo-indoor-10m-v1.cloud
+app/public/data/demo-indoor-10m-v1.json
+app/public/data/demo-slice-50k-v1.cloud
+app/public/data/demo-slice-50k-v1.json
+app/dist/data/demo-indoor-10m-v1.cloud
+app/dist/data/demo-indoor-10m-v1.json
+app/dist/data/demo-slice-50k-v1.cloud
+app/dist/data/demo-slice-50k-v1.json
+
 # Experimental tools and generated outputs (recorder is public)
 /app/tools/*
 !/app/tools/record-demo.mjs

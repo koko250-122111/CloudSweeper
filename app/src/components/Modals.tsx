@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   ArrowRight,
   Box,
+  Check,
   Download,
   FileUp,
   Layers,
@@ -14,7 +15,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import type { DemoMeta } from "../lib/types";
+import { formatBytes, PUBLIC_DEMO_DISCLOSURE, type DemoDataset, type DemoId } from "../lib/datasets";
 import { formatNumber } from "../lib/loadCloud";
 import { PipelineLog } from "./PipelineLog";
 
@@ -42,19 +43,30 @@ function Modal({
 }
 
 export function IntroModal({
-  meta,
+  currentId,
+  datasets,
   onStart,
   onHelp,
   onImport,
 }: {
-  meta: DemoMeta;
-  onStart: () => void;
+  currentId: DemoId;
+  datasets: DemoDataset[];
+  onStart: (id: DemoId) => void;
   onHelp: () => void;
   onImport: () => void;
 }) {
+  const [selectedId, setSelectedId] = useState<DemoId>(currentId);
+  const selected = datasets.find((d) => d.id === selectedId) ?? datasets[0];
+  const ordered = [...datasets].sort((a, b) => Number(!!b.featured) - Number(!!a.featured));
+  const startLabel = selected.featured
+    ? "加载千万级实扫数据"
+    : selected.id === "slice-50k"
+      ? "加载 50K 快速切片"
+      : "进入工作台";
+
   return (
-    <Modal onClose={onStart} className="intro-modal">
-      <button className="modal-x" onClick={onStart} aria-label="关闭"><X size={18} /></button>
+    <Modal onClose={() => onStart(selectedId)} className="intro-modal">
+      <button className="modal-x" onClick={() => onStart(selectedId)} aria-label="关闭"><X size={18} /></button>
       <div className="intro-brand">
         <span className="brand-tile brand-tile-lg"><ScanLine size={26} /></span>
         <span className="intro-kicker">CloudSweeper · 点云清道夫</span>
@@ -68,6 +80,54 @@ export function IntroModal({
         浏览器里直接打开三维扫描。Rust/WASM 多核并发初筛，10M 点从解析到初筛约 3 秒：
         精确 ROR 邻域、EMS 离地异常与逐点 HAG 高度层自动标出。所有候选都只是建议，不会自动删除。
       </p>
+
+      <div className="intro-datasets-head">
+        <span>选择演示数据集</span>
+        <span className="intro-datasets-hint">默认轻量 LA；评委可直接进入千万级实扫</span>
+      </div>
+      <div className="intro-datasets">
+        {ordered.map((dataset) => {
+          const active = dataset.id === selectedId;
+          return (
+            <button
+              key={dataset.id}
+              type="button"
+              aria-pressed={active}
+              className={`dataset-card${dataset.featured ? " dataset-card-featured" : ""}${active ? " is-selected" : ""}`}
+              onClick={() => setSelectedId(dataset.id)}
+            >
+              <span className="dataset-card-head">
+                <span className="dataset-card-badge">{dataset.badge}</span>
+                <span className="dataset-card-size">{formatBytes(dataset.bytes)}</span>
+              </span>
+              <strong className="dataset-card-name">{dataset.name}</strong>
+              <span className="dataset-card-desc">{dataset.description}</span>
+              <span className="dataset-card-stats">
+                <b>{formatNumber(dataset.rawPoints)}</b>
+                <span>{dataset.rawLabel}</span>
+                <i />
+                <b>{formatNumber(dataset.displayPoints)}</b>
+                <span>展示点</span>
+              </span>
+              <span className="dataset-card-note">{dataset.note}</span>
+              {active && <span className="dataset-card-check"><Check size={11} /> 已选择</span>}
+            </button>
+          );
+        })}
+      </div>
+      <p className="intro-disclosure">
+        <ShieldCheck size={13} /> {PUBLIC_DEMO_DISCLOSURE}
+      </p>
+
+      <div className="intro-actions">
+        <button className="btn btn-primary btn-lg" onClick={() => onStart(selectedId)}>
+          {startLabel} <ArrowRight size={16} />
+        </button>
+        <button className="btn btn-ghost" onClick={onImport}>
+          <FileUp size={15} /> 导入我的 LAS / PLY
+        </button>
+        <button className="btn btn-ghost" onClick={onHelp}>查看使用说明</button>
+      </div>
 
       <div className="intro-features">
         <div className="intro-feature">
@@ -91,34 +151,6 @@ export function IntroModal({
             <p>浏览器本地导出全分辨率 LAS / PLY，原始点云不上传。</p>
           </div>
         </div>
-      </div>
-
-      <div className="intro-data">
-        <div className="intro-data-main">
-          <span className="pulse-dot" />
-          <span>{meta.name}</span>
-        </div>
-        <div className="intro-data-grid">
-          <span>原始点云 <b>{formatNumber(meta.source.rawPoints)}</b></span>
-          <span>网页展示 <b>{formatNumber(meta.count)}</b></span>
-          <span>{meta.source.device}</span>
-          <span>
-            {meta.source.scanDate === "—" ? "浏览器本地处理 · 原始文件不上传" : `${meta.source.scanDate} · ${meta.source.duration}`}
-          </span>
-        </div>
-        <div className="intro-privacy">
-          <ShieldCheck size={13} /> 全部计算在浏览器完成，文件不会离开你的电脑
-        </div>
-      </div>
-
-      <div className="intro-actions">
-        <button className="btn btn-primary btn-lg" onClick={onStart}>
-          进入工作台 <ArrowRight size={16} />
-        </button>
-        <button className="btn btn-ghost" onClick={onImport}>
-          <FileUp size={15} /> 导入我的 LAS / PLY
-        </button>
-        <button className="btn btn-ghost" onClick={onHelp}>查看使用说明</button>
       </div>
       <p className="modal-copyright">© 2026 CloudSweeper · 2026 Qoder 高校创造力大赛参赛作品</p>
     </Modal>
@@ -182,7 +214,7 @@ export function HelpModal({
         <p>
           {isImport
             ? "导入的 LAS / PLY 在浏览器内流式解析，按体素降采样后展示；Rust/WASM 精确核在最多 8 个 Tile Worker 中并发执行 ROR / EMS，逐点 HAG 由自适应格网地面滤波输出（确定性形态学，不依赖 RANSAC 随机采样），原始文件始终留在本机。删除结果通过体素映射回原始点，全分辨率导出时再逐点写出，RGB 原色会随点保留。文字指令由本地规则解析，不调用云端模型，点云不会上传。"
-            : "候选由逐点 HAG、精确 ROR 邻域、局部密度与 EMS 规则在浏览器内实时计算（HAG 来自确定性地面滤波，不做随机采样），HAG 高度层来自直方图众数；框内清杂点会在所选空间内重新统计邻域稀疏度和三维连通碎块，只动异常点。文字指令由本地规则解析，不调用云端模型。接口按点云分割模型的输出设计，后续可以无缝替换为训练好的语义去噪模型。演示数据来自公开的 LA Downtown 城市点云（已裁切为演示瓦片），不包含任何私有扫描数据。"}
+            : "候选由逐点 HAG、精确 ROR 邻域、局部密度与 EMS 规则在浏览器内实时计算（HAG 来自确定性地面滤波，不做随机采样），HAG 高度层来自直方图众数；框内清杂点会在所选空间内重新统计邻域稀疏度和三维连通碎块，只动异常点。文字指令由本地规则解析，不调用云端模型。接口按点云分割模型的输出设计，后续可以无缝替换为训练好的语义去噪模型。公网演示包含 USGS 公开数据及作者私有的 1000 万点实扫数据（坐标已做脱敏偏移，无真实坐标与个人身份信息）。"}
         </p>
       </div>
 

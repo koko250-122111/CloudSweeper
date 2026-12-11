@@ -22,14 +22,21 @@ export function PipelineLog({
   stage,
   ratio,
   done,
+  firstTag = "PARSE",
+  firstLabel = "流式解析 LAS / PLY",
 }: {
   stage: string;
   ratio: number;
   done: boolean;
+  firstTag?: string;
+  firstLabel?: string;
 }) {
   const finished = done || stage.includes("构建三维视图");
   const current = finished ? STEPS.length : stageStep(stage);
   const percent = Math.max(2, Math.min(100, Math.round(ratio * 100)));
+  const steps = STEPS.map((step, i) =>
+    i === 0 ? { tag: firstTag, label: firstLabel } : step,
+  );
 
   return (
     <div className="pipeline-log" aria-live="polite">
@@ -43,7 +50,7 @@ export function PipelineLog({
         <span style={{ width: `${finished ? 100 : percent}%` }} />
       </div>
       <div className="pipeline-log-body">
-        {STEPS.map((step, i) => {
+        {steps.map((step, i) => {
           const isDone =
             current > i ||
             (current === i && /完成/.test(stage) && !(i === 4 && stage.includes("规划并发 Tile")));

@@ -3,8 +3,10 @@ import {
   BoxSelect,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Database,
   Download,
   Eraser,
   Eye,
@@ -42,6 +44,16 @@ import {
   type EvidenceProgress,
   type EvidenceResult,
 } from "./lib/evidence";
+import {
+  DEFAULT_DEMO_ID,
+  DEMO_DATASETS,
+  datasetFromQuery,
+  datasetUrl,
+  demoById,
+  formatBytes,
+  PUBLIC_DEMO_DISCLOSURE,
+  type DemoId,
+} from "./lib/datasets";
 import { importPointCloud } from "./lib/importCloud";
 import { formatNumber, loadDemo } from "./lib/loadCloud";
 import { PointCloudViewer } from "./lib/PointCloudViewer";
@@ -141,12 +153,19 @@ export default function App() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const importAbortRef = useRef<AbortController | null>(null);
   const exportAbortRef = useRef<AbortController | null>(null);
+  const initialQueryId = useRef<DemoId | null>(datasetFromQuery()).current;
+  const suppressIntroRef = useRef(initialQueryId !== null);
+  const datasetMenuRef = useRef<HTMLDivElement>(null);
 
   const [data, setData] = useState<CloudData | null>(null);
   const [loadProgress, setLoadProgress] = useState(0);
-  const [loadStage, setLoadStage] = useState("读取公开演示数据");
+  const [loadStage, setLoadStage] = useState("读取演示数据");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const loadRetryRef = useRef(0);
+  const [demoId, setDemoId] = useState<DemoId>(initialQueryId ?? DEFAULT_DEMO_ID);
+  const [activeDemoId, setActiveDemoId] = useState<DemoId | null>(null);
+  const [datasetMenuOpen, setDatasetMenuOpen] = useState(false);
   const [viewerReady, setViewerReady] = useState(false);
   const [initError, setInitError] = useState<string | null>(null);
 
@@ -190,10 +209,11 @@ export default function App() {
   useEffect(() => {
     let alive = true;
     const controller = new AbortController();
+    const dataset = demoById(demoId);
     setLoadError(null);
     setInitError(null);
     setLoadProgress(0);
-    setLoadStage("读取公开演示数据");
+    setLoadStage(`读取 ${dataset.shortName}`);
     setData(null);
     setViewerState(null);
     setIntroOpen(false);
@@ -217,13 +237,21 @@ export default function App() {
     setCommandResult(null);
     setRescanBusy(false);
     setDragActive(false);
+    setDatasetMenuOpen(false);
     void (async () => {
       try {
-        const d = await loadDemo((ratio) => {
-          if (alive) setLoadProgress(ratio * 0.7);
-        });
+        const d = await loadDemo(
+          demoId,
+          (ratio, loaded, total) => {
+            if (!alive) return;
+            setLoadProgress(ratio * 0.7);
+            setLoadStage(`读取 ${dataset.shortName} · ${formatBytes(loaded)} / ${formatBytes(total)}`);
+          },
+          controller.signal,
+          loadRetryRef.current,
+        );
         if (!alive) return;
-        const preset = evidencePresetFor(d.meta.voxelSize);
+        const preset = d.meta.preset ?? evidencePresetFor(d.meta.voxelSize);
         const evidence = await runEvidence(
           d.positions,
           preset,
@@ -235,7 +263,7 @@ export default function App() {
           controller.signal,
         );
         if (!alive) return;
-        logEvidence("demo", preset, evidence);
+        logEvidence(dataset.shortName, preset, evidence);
         applyEvidence(d, evidence, preset);
         setData(d);
         setLoadProgress(1);
@@ -244,7 +272,10 @@ export default function App() {
           deletedTotal: 0,
           candidateAlive: Object.fromEntries(d.meta.candidates.map((c) => [c.id, c.count])),
         });
-        setIntroOpen(true);
+        setActiveDemoId(demoId);
+        const showIntro = !suppressIntroRef.current;
+        suppressIntroRef.current = false;
+        setIntroOpen(showIntro);
       } catch (e) {
         if (!alive) return;
         if (e instanceof DOMException && e.name === "AbortError") return;
@@ -255,7 +286,7 @@ export default function App() {
       alive = false;
       controller.abort();
     };
-  }, [reloadKey]);
+  }, [reloadKey, demoId]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -286,8 +317,25 @@ export default function App() {
   }, [toast]);
 
   useEffect(() => {
+    if (!datasetMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!datasetMenuRef.current?.contains(event.target as Node)) {
+        setDatasetMenuOpen(false);
+      }
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    return () => window.removeEventListener("pointerdown", onPointerDown);
+  }, [datasetMenuOpen]);
+
+  useEffect(() => {
     if (!viewerReady) return;
-    const next: ColorMode = data?.colors ? "rgb" : "height";
+    const preferred = data?.meta.defaultColorMode;
+    const next: ColorMode =
+      preferred === "hag" && !data?.hag
+        ? "height"
+        : preferred === "rgb" && !data?.colors
+          ? "height"
+          : preferred ?? (data?.colors ? "rgb" : "height");
     viewerRef.current?.setColorMode(next);
     viewerRef.current?.setFlagMode("off");
     setColorMode(next);
@@ -308,6 +356,8 @@ export default function App() {
   }, [importState?.done, viewerReady, data, notify]);
 
   const meta = data?.meta ?? null;
+  const currentDataset = demoById(demoId);
+  const activeDataset = activeDemoId ? demoById(activeDemoId) : null;
   const isImport = meta?.sourceKind === "import";
   const alive = viewerState?.aliveTotal ?? data?.count ?? 0;
   const deleted = viewerState?.deletedTotal ?? 0;
@@ -334,6 +384,63 @@ export default function App() {
   const pendingCount = meta
     ? meta.candidates.filter((c) => (candidateAlive[c.id] ?? c.count) > 0).length
     : 0;
+
+  const updateDatasetUrl = useCallback((id: DemoId) => {
+    window.history.replaceState(null, "", datasetUrl(id));
+  }, []);
+
+  const retryLoad = useCallback(() => {
+    loadRetryRef.current += 1;
+    setReloadKey((k) => k + 1);
+  }, []);
+
+  const switchDataset = useCallback(
+    (id: DemoId) => {
+      if (id === demoId && data && !isImport) {
+        setDatasetMenuOpen(false);
+        setIntroOpen(false);
+        return;
+      }
+      if (importState || exportBusy) {
+        notify("当前有导入或导出任务，完成后再切换数据集", "info");
+        return;
+      }
+      if (data && (isImport || deleted > 0)) {
+        const message = isImport
+          ? "切换演示数据集会放弃当前导入的点云和清理记录，继续吗？"
+          : `当前已清理 ${formatNumber(deleted)} 点，切换数据集会重置清理记录，继续吗？`;
+        if (!window.confirm(message)) return;
+      }
+      importAbortRef.current?.abort();
+      importAbortRef.current = null;
+      viewerRef.current?.exitCrop();
+      setImportState(null);
+      setHelpOpen(false);
+      setExportOpen(false);
+      setIntroOpen(false);
+      setDatasetMenuOpen(false);
+      setCropMode(null);
+      setCropState(null);
+      setCropBusy(false);
+      setToast(null);
+      suppressIntroRef.current = true;
+      loadRetryRef.current = 0;
+      setDemoId(id);
+      updateDatasetUrl(id);
+      setReloadKey((k) => k + 1);
+    },
+    [data, deleted, demoId, exportBusy, importState, isImport, notify, updateDatasetUrl],
+  );
+
+  const handleLoadFallback = useCallback(() => {
+    suppressIntroRef.current = true;
+    setLoadError(null);
+    setInitError(null);
+    loadRetryRef.current = 0;
+    setDemoId(DEFAULT_DEMO_ID);
+    updateDatasetUrl(DEFAULT_DEMO_ID);
+    setReloadKey((k) => k + 1);
+  }, [updateDatasetUrl]);
 
   const pushOp = useCallback((op: HistoryOp) => {
     setHistory((h) => [op, ...h].slice(0, 12));
@@ -443,7 +550,11 @@ export default function App() {
         title: "先看全局，再逐区确认",
         body: isImport
           ? `浏览器已在本地分析了 ${formatNumber(data?.importInfo?.totalPoints ?? 0)} 个原始点，并按高度、连通性与密度给出通用候选。下面依次定位确认。`
-          : "样例是公开的 LA Downtown 城市点云，候选列表全部由本地规则实时算出，没有人工标注。下面依次定位确认。",
+          : activeDataset?.featured
+            ? "当前是作者私有的 1000 万点实扫数据脱敏演示：坐标已做偏移，无 RGB，仅保留强度与相对高程。候选列表全部由本地规则实时算出。下面依次定位确认。"
+            : activeDataset?.id === "slice-50k"
+              ? "当前是 D0 局部切片，用于快速验证交互与着色；候选列表由本地规则实时算出，不代表完整场地。下面依次定位确认。"
+              : "样例是公开的 LA Downtown 城市点云，候选列表全部由本地规则实时算出，没有人工标注。下面依次定位确认。",
         note: null as string | null,
       };
     }
@@ -462,7 +573,7 @@ export default function App() {
         : "导出时按当前保留点生成 LAS / PLY，坐标单位米并保留强度；所有处理都在本机浏览器完成，点云不会上传。",
       note: null as string | null,
     };
-  }, [tourStep, meta, isImport, data, candidateAlive, total]);
+  }, [tourStep, meta, isImport, data, candidateAlive, total, activeDataset]);
 
   const applyDelete = useCallback(
     (indices: Uint32Array, label: string) => {
@@ -1058,6 +1169,7 @@ export default function App() {
   const handleRestoreDemo = () => {
     if (!isImport && !importState) return;
     if (!window.confirm("恢复示例扫描会放弃当前导入的数据和清理记录，继续吗？")) return;
+    const target = activeDemoId ?? DEFAULT_DEMO_ID;
     importAbortRef.current?.abort();
     importAbortRef.current = null;
     setImportState(null);
@@ -1065,6 +1177,10 @@ export default function App() {
     setIntroOpen(false);
     setExportOpen(false);
     handleExitCrop();
+    suppressIntroRef.current = true;
+    loadRetryRef.current = 0;
+    setDemoId(target);
+    updateDatasetUrl(target);
     setReloadKey((k) => k + 1);
   };
 
@@ -1122,6 +1238,10 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (datasetMenuOpen) {
+          setDatasetMenuOpen(false);
+          return;
+        }
         if (importState) {
           if (!importState.done) handleCancelImport();
           else setImportState(null);
@@ -1162,7 +1282,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [exportOpen, exportBusy, importState, helpOpen, introOpen, cropMode, handleUndo, handleRedo, handleExitCrop, handleCancelImport, handleCancelExport]);
+  }, [exportOpen, exportBusy, importState, helpOpen, introOpen, cropMode, datasetMenuOpen, handleUndo, handleRedo, handleExitCrop, handleCancelImport, handleCancelExport]);
 
   const error = loadError ?? initError;
   const showLoading = !error && (!data || (!viewerReady && !importState));
@@ -1202,9 +1322,11 @@ export default function App() {
               </>
             ) : (
               <>
-                <span>公开演示数据</span>
+                <span>{activeDataset?.id === "la-public" ? "公开演示数据" : "演示数据集"}</span>
                 <span className="scene-tag-divider">/</span>
-                <span className="scene-tag-muted">LA Downtown 公开点云</span>
+                <span className="scene-tag-muted" title={activeDataset?.name}>
+                  {activeDataset?.name ?? currentDataset.name}
+                </span>
               </>
             )}
           </div>
@@ -1268,6 +1390,47 @@ export default function App() {
 
         {!cropMode && meta && (
           <aside className="side-panel">
+            <div className="dataset-switch" ref={datasetMenuRef}>
+              <button
+                type="button"
+                className="dataset-switch-btn"
+                aria-haspopup="menu"
+                aria-expanded={datasetMenuOpen}
+                onClick={() => setDatasetMenuOpen((open) => !open)}
+                title="切换演示数据集"
+              >
+                <Database size={14} />
+                <span className="dataset-switch-key">数据集</span>
+                <b>{isImport ? "本地点云" : activeDataset?.shortName ?? currentDataset.shortName}</b>
+                <ChevronDown size={13} className={`dataset-switch-chevron${datasetMenuOpen ? " is-open" : ""}`} />
+              </button>
+              {datasetMenuOpen && (
+                <div className="dataset-menu" role="menu" aria-label="演示数据集">
+                  <div className="dataset-menu-head">切换演示数据集</div>
+                  {DEMO_DATASETS.map((ds) => (
+                    <button
+                      key={ds.id}
+                      type="button"
+                      role="menuitem"
+                      className={`dataset-menu-item${!isImport && activeDemoId === ds.id ? " is-active" : ""}`}
+                      onClick={() => {
+                        setDatasetMenuOpen(false);
+                        switchDataset(ds.id);
+                      }}
+                    >
+                      <span className="dataset-menu-top">
+                        <span>{ds.name}</span>
+                        {ds.featured && <em>千万级</em>}
+                      </span>
+                      <span className="dataset-menu-meta">
+                        {formatNumber(ds.rawPoints)} {ds.rawLabel} · {formatNumber(ds.displayPoints)} 展示 · {formatBytes(ds.bytes)}
+                      </span>
+                    </button>
+                  ))}
+                  <div className="dataset-menu-foot">切换会重置当前清理记录</div>
+                </div>
+              )}
+            </div>
             <div className="panel-head">
               <div className="panel-title-row">
                 <span className="panel-icon"><Sparkles size={16} /></span>
@@ -1485,6 +1648,7 @@ export default function App() {
                 ? `${meta.source.device.replace("本地文件 · ", "")} · ${formatNumber(meta.source.rawPoints)} 原始点 · 展示 ${formatNumber(meta.count)}`
                 : "公开演示数据"}
             </div>
+            <div className="data-disclosure">{PUBLIC_DEMO_DISCLOSURE}</div>
             <div className="copyright-line">© 2026 CloudSweeper · 2026 Qoder 高校创造力大赛参赛作品</div>
           </div>
         )}
@@ -1588,20 +1752,29 @@ export default function App() {
 
       {showLoading && (
         <LoadingScreen
+          dataset={currentDataset}
           progress={data ? 1 : loadProgress}
           stage={loadStage}
           error={null}
-          onRetry={() => setReloadKey((k) => k + 1)}
+          onRetry={retryLoad}
+          onFallback={demoId !== DEFAULT_DEMO_ID ? handleLoadFallback : undefined}
         />
       )}
       {error && (
-        <LoadingScreen progress={0} error={error} onRetry={() => setReloadKey((k) => k + 1)} />
+        <LoadingScreen
+          dataset={currentDataset}
+          progress={0}
+          error={error}
+          onRetry={retryLoad}
+          onFallback={demoId !== DEFAULT_DEMO_ID ? handleLoadFallback : undefined}
+        />
       )}
 
       {introOpen && meta && viewerReady && !importState && (
         <IntroModal
-          meta={meta}
-          onStart={() => setIntroOpen(false)}
+          currentId={activeDemoId ?? demoId}
+          datasets={DEMO_DATASETS}
+          onStart={switchDataset}
           onHelp={() => {
             setIntroOpen(false);
             setHelpOpen(true);

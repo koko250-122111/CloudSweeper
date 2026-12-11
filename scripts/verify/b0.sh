@@ -46,9 +46,14 @@ echo "ok"
 echo "== dist rebuild determinism =="
 (cd app && npm run build > /tmp/b0-verify-build.log 2>&1)
 tail -2 /tmp/b0-verify-build.log
-if [ -n "$(git status --short app/dist)" ]; then
-  echo "FAIL: dist drift after rebuild"; git status --short app/dist; exit 1
+DRIFT=$(git diff --ignore-cr-at-eol --name-only app/dist)
+if [ -n "$DRIFT" ]; then
+  echo "FAIL: dist content drift after rebuild"
+  echo "$DRIFT"
+  exit 1
 fi
-echo "ok"
+echo "ok (CR-at-EOL only differences ignored)"
+git checkout -- app/dist
+echo "restored tracked dist files"
 
 echo "B0 VERIFY PASS"

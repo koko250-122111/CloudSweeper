@@ -6,4 +6,4 @@
 - 下一步: 拿到凭据后 push B0 开 PR -> push ci/wasm-pack-gate 开 PR 看 CI -> contracts -> CS-310
 - 未提交: contracts/, docs/adr/, V2_ARCHITECTURE_HANDOVER.md, .qoder.site 描述
 - 注意: main 上 4 个 demo JSON 因 B0 的 .gitignore 未合入而显示未跟踪，切分支时勿提交
-- 待办: main 的 dist 重建后仅行尾差异（考虑 .gitattributes）；CI 加 fmt/clippy；100M 合成器
+- 待办: dist 行尾差异已在 verify 中忽略，仓库仍缺 .gitattributes；CI 加 fmt/clippy；100M 合成器

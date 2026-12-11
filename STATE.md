@@ -1,8 +1,9 @@
 # STATE
-- 里程碑: B0 已提交（分支 release/baseline-demo-switcher，commit 865ffcd + 本 commit），尚未推送
-- 已做: 切换器 + datasets.ts + dist 重建入库；STATE.md 与 scripts/verify/b0.sh 入库
-- 验证: bash scripts/verify/b0.sh -> B0 VERIFY PASS
-- 卡在: 规则 C，push 与开 PR 需批准；B0 合并前 main 上看不到 STATE.md
-- 下一步: push B0 并开 PR -> CS-310a workflow（wasm-pack pin 以 CI 实测为准）-> contracts -> CS-310
+- 里程碑: B0 本地完成（865ffcd / ce3d25c / b895546，分支 release/baseline-demo-switcher）；CS-310a 本地完成（916a787，分支 ci/wasm-pack-gate）
+- 阻塞: 推送无凭据（credential.helper=helper-selector 交互挂起；无 GITHUB_TOKEN/GH_TOKEN；无 gh）→ 规则 B，需用户提供
+- 本地验证: wasm-pack 0.15.1 构建两 crate exit 0；cargo test exit 0；npm ci + npm run build exit 0；app/src/wasm 重建后无差异
+- 待 CI 证据: wasm-pack 0.15.1 的 Install step 是否绿（绿保留 0.15.1，红回退 0.13.1）
+- 下一步: 拿到凭据后 push B0 开 PR -> push ci/wasm-pack-gate 开 PR 看 CI -> contracts -> CS-310
 - 未提交: contracts/, docs/adr/, V2_ARCHITECTURE_HANDOVER.md, .qoder.site 描述
-- 待办: CI 加 fmt/clippy；100M 合成器；10M/28.76M 基准脚本
+- 注意: main 上 4 个 demo JSON 因 B0 的 .gitignore 未合入而显示未跟踪，切分支时勿提交
+- 待办: main 的 dist 重建后仅行尾差异（考虑 .gitattributes）；CI 加 fmt/clippy；100M 合成器

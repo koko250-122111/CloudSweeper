@@ -1,5 +1,5 @@
 # STATE
-- 里程碑: main head = 74d91672（含 PR #1/#2）；contracts PR #3 已开，CI 全绿
+- 里程碑: main 已含 PR #1 合并点 9622dba 与 PR #2 合并点 8190142，其后为 STATE 提交；contracts PR #3 已开，CI 全绿
 - CI 结论: wasm-pack 0.15.1 保留；cache-miss 三次 run 已验证（PR #2）；PR #3 条件 step 实跑 budget.test.mjs -> pass 5 / fail 0
 - 凭据: 细粒度 PAT cloudsweeper-push（Contents RW / PR RW / Actions R / Workflows RW，2027-03-12 到期），已 setx 到 GITHUB_TOKEN
 - 卡在: 规则 C，contracts PR #3 待合并审批

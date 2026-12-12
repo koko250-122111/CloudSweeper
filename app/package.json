@@ -10,7 +10,8 @@
     "dev": "vite --host 127.0.0.1",
     "prebuild": "npm run sync:wasm",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "vite preview --host 127.0.0.1",
+    "bench:m0": "node scripts/bench/m0-memory.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

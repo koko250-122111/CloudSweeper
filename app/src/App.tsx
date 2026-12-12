@@ -58,6 +58,7 @@ import { importPointCloud } from "./lib/importCloud";
 import { formatNumber, loadDemo } from "./lib/loadCloud";
 import { PointCloudViewer } from "./lib/PointCloudViewer";
 import { rescanAlive } from "./lib/rescan";
+import { installBenchHooks, markBench } from "./lib/benchHooks";
 import type {
   CandidateMeta,
   CloudData,
@@ -149,6 +150,7 @@ function collectAliveIndices(
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewerRef = useRef<PointCloudViewer | null>(null);
+  const dataRef = useRef<CloudData | null>(null);
   const selectedIdRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const importAbortRef = useRef<AbortController | null>(null);
@@ -296,6 +298,7 @@ export default function App() {
       const viewer = new PointCloudViewer(canvas, data, {
         onState: setViewerState,
         onCrop: setCropState,
+        onFirstFrame: () => markBench("first-frame"),
       });
       viewerRef.current = viewer;
       setViewerReady(true);
@@ -309,6 +312,23 @@ export default function App() {
       return;
     }
   }, [data]);
+
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
+
+  useEffect(() => {
+    installBenchHooks(() => ({
+      jsHeapBytes:
+        (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0,
+      wasmBytes: Math.round((dataRef.current?.evidence?.memoryPeakMiB ?? 0) * 1024 * 1024),
+      gpuBytes: viewerRef.current?.memoryBytes() ?? 0,
+    }));
+  }, []);
+
+  useEffect(() => {
+    if (viewerReady && data?.evidence) markBench("reviewable");
+  }, [viewerReady, data]);
 
   useEffect(() => {
     if (!toast) return;
@@ -1058,6 +1078,7 @@ export default function App() {
     setExportOpen(false);
     viewerRef.current?.exitCrop();
     setImportState({ fileName: file.name, ratio: 0, stage: "读取文件头…", error: null, done: false });
+    markBench("ingest.start");
 
     try {
       const imported = await importPointCloud(
@@ -1066,6 +1087,7 @@ export default function App() {
         controller.signal,
       );
       if (controller.signal.aborted) return;
+      markBench("ingest.done");
       const parseMs = performance.now() - importStartedAt;
       const preset = evidencePresetFor(imported.meta.voxelSize);
       setImportState((prev) =>
@@ -1186,6 +1208,7 @@ export default function App() {
 
   const handleExport = async (format: "las" | "ply") => {
     if (!data || exportBusy) return;
+    markBench("export.start");
     const controller = new AbortController();
     exportAbortRef.current = controller;
     setExportBusy(format);
@@ -1226,6 +1249,7 @@ export default function App() {
       }
     } finally {
       exportAbortRef.current = null;
+      markBench("export.done");
       setExportBusy(null);
       setExportProgress(null);
     }

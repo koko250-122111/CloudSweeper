@@ -71,6 +71,9 @@ jobs:
       - name: Install deps
         run: cd app && npm ci
 
+      - name: Contracts typecheck
+        run: cd app && npx tsc -p ../contracts --noEmit
+
       - name: Contract & bench tests (conditional)
         shell: bash
         timeout-minutes: 5

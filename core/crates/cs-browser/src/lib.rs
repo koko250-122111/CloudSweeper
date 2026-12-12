@@ -1,4 +1,3 @@
-// cache-probe 2026-12-12
 //! Browser-facing vertical slice: one index, local ground/HAG, tile-local EMS.
 //!
 //! The individual kernel crates also ship their own `pkg-web` packages. This

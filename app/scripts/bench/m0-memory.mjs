@@ -2,15 +2,15 @@
  * app/scripts/bench/m0-memory.mjs · M0 测量 CLI
  *
  * 用法：
- *   node scripts/bench/m0-memory.mjs --mode node    --las <file.las> --out docs/bench/m0-node.json
- *   node scripts/bench/m0-memory.mjs --mode browser --las <file.las> --out docs/bench/m0-browser.json \
- *        --url http://127.0.0.1:4173/ --port 9333
+ *   node scripts/bench/m0-memory.mjs --mode node    --las <file.las>
+ *   node scripts/bench/m0-memory.mjs --mode browser --las <file.las> --url http://127.0.0.1:4173/ --port 9333
+ *
+ * 产物默认写入 app/.test_bundles/bench/（gitignored）：JSON 含私有文件名，不入库；PR 描述只贴聚合数字。
  *
  * browser 模式前置：
  *   1) cd app && npm run build && npm run preview -- --port 4173
- *   2) 启动带调试端口的浏览器，例如：
- *      msedge --headless=new --remote-debugging-port=9333 --enable-precise-memory-info \
- *        --user-data-dir=<tmp> http://127.0.0.1:4173/?bench=1
+ *   2) 启动带调试端口的浏览器（--js-flags=--expose-gc 让固定点读数先强制 GC，消除 GC 时机波动）：
+ *      msedge --headless=new --remote-debugging-port=9333 --enable-precise-memory-info  *        --js-flags=--expose-gc --user-data-dir=<tmp> about:blank
  *
  * node 模式依赖：globalThis.window.setTimeout shim（见下方 installNodeShims）。
  * 若 importCloud.ts 引入的浏览器 API 缺失，打印缺失清单并以退出码 2 结束，
@@ -77,6 +77,14 @@ async function runNodeOnce() {
   };
 }
 
+function allMarksReady(marks) {
+  return (
+    marks["reviewable"] !== undefined &&
+    marks["ingest.done"] !== undefined &&
+    marks["first-frame"] !== undefined
+  );
+}
+
 async function runBrowserOnce() {
   const { connect } = await import("./cdp.mjs");
   const s = await connect(port);
@@ -114,28 +122,41 @@ async function runBrowserOnce() {
     const peak = { jsHeapBytes: 0, wasmBytes: 0, gpuBytes: 0, totalBytes: 0 };
     const fixed = {};
     let marks = {};
+    let sampleTick = 0;
     const deadline = Date.now() + 180000;
     while (Date.now() < deadline) {
-      const state = await s.evaluate(
-        "JSON.stringify({ marks: window.__csBench.marks, mem: window.__csBench.memory() })",
-      );
-      const parsed = JSON.parse(state);
-      marks = parsed.marks;
-      const m = parsed.mem;
+      const parsed = JSON.parse(await s.evaluate("JSON.stringify(window.__csBench.marks)"));
+      marks = parsed;
+      sampleTick += 1;
+      const takeSample = sampleTick % 5 === 0 || marks["ingest.done"] !== undefined || marks["reviewable"] !== undefined;
+      const m = takeSample
+        ? JSON.parse(await s.evaluate("JSON.stringify(window.__csBench.memory())"))
+        : null;
+      if (!m) {
+        if (allMarksReady(marks)) break;
+        await new Promise((r) => setTimeout(r, 100));
+        continue;
+      }
       const total = m.jsHeapBytes + m.wasmBytes + m.gpuBytes;
       peak.jsHeapBytes = Math.max(peak.jsHeapBytes, m.jsHeapBytes);
       peak.wasmBytes = Math.max(peak.wasmBytes, m.wasmBytes);
       peak.gpuBytes = Math.max(peak.gpuBytes, m.gpuBytes);
       peak.totalBytes = Math.max(peak.totalBytes, total);
-      if (marks["ingest.done"] !== undefined && !fixed.atIngestDone) fixed.atIngestDone = m;
-      if (marks["reviewable"] !== undefined && !fixed.atReviewable) fixed.atReviewable = m;
-      if (
-        marks["reviewable"] !== undefined &&
-        marks["ingest.done"] !== undefined &&
-        marks["first-frame"] !== undefined
-      ) {
-        break;
+      if (marks["ingest.done"] !== undefined && !fixed.atIngestDone) {
+        fixed.atIngestDone = JSON.parse(
+          await s.evaluate(
+            "(() => { if (typeof window.gc === 'function') window.gc(); return JSON.stringify(window.__csBench.memory()); })()",
+          ),
+        );
       }
+      if (marks["reviewable"] !== undefined && !fixed.atReviewable) {
+        fixed.atReviewable = JSON.parse(
+          await s.evaluate(
+            "(() => { if (typeof window.gc === 'function') window.gc(); return JSON.stringify(window.__csBench.memory()); })()",
+          ),
+        );
+      }
+      if (allMarksReady(marks)) break;
       await new Promise((r) => setTimeout(r, 100));
     }
     if (

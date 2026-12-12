@@ -179,6 +179,7 @@ export class PointCloudViewer {
   private aliveCount: number;
   private deletedCount = 0;
   private firstFrameSent = false;
+  private memoryBytesCache: number | null = null;
   private candidateAlive: Record<number, number> = {};
 
   private cropMode: CropMode | null = null;
@@ -780,8 +781,9 @@ export class PointCloudViewer {
     return out;
   }
 
-  /** GPU buffer 估算：按 scene 内所有 attribute 的字节数累加（three.js 不统计 attribute 字节）。 */
+  /** GPU buffer 估算：按 scene 内所有 attribute 的字节数累加（three.js 不统计 attribute 字节）。结果缓存，避免高频轮询拖慢主线程。 */
   memoryBytes(): number {
+    if (this.memoryBytesCache !== null) return this.memoryBytesCache;
     let bytes = 0;
     this.scene.traverse((obj) => {
       const geometry = (obj as THREE.Mesh).geometry;
@@ -791,6 +793,7 @@ export class PointCloudViewer {
         if (attribute?.array?.byteLength) bytes += attribute.array.byteLength;
       }
     });
+    this.memoryBytesCache = bytes;
     return bytes;
   }
 

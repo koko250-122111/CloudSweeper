@@ -169,6 +169,7 @@ export default function App() {
   const [activeDemoId, setActiveDemoId] = useState<DemoId | null>(null);
   const [datasetMenuOpen, setDatasetMenuOpen] = useState(false);
   const [viewerReady, setViewerReady] = useState(false);
+  const [firstFrameSeen, setFirstFrameSeen] = useState(false);
   const [initError, setInitError] = useState<string | null>(null);
 
   const [viewerState, setViewerState] = useState<ViewerState | null>(null);
@@ -295,10 +296,14 @@ export default function App() {
     if (!data || !canvas) return;
     setInitError(null);
     try {
+      setFirstFrameSeen(false);
       const viewer = new PointCloudViewer(canvas, data, {
         onState: setViewerState,
         onCrop: setCropState,
-        onFirstFrame: () => markBench("first-frame"),
+        onFirstFrame: () => {
+          markBench("first-frame");
+          setFirstFrameSeen(true);
+        },
       });
       viewerRef.current = viewer;
       setViewerReady(true);
@@ -327,8 +332,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (viewerReady && data?.evidence) markBench("reviewable");
-  }, [viewerReady, data]);
+    if (viewerReady && data?.evidence && firstFrameSeen) markBench("reviewable");
+  }, [viewerReady, data, firstFrameSeen]);
 
   useEffect(() => {
     if (!toast) return;

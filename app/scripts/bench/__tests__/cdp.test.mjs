@@ -30,11 +30,12 @@ class FakeWS {
   }
 }
 
+let targets = [{ type: "page", url: "about:blank", webSocketDebuggerUrl: "ws://fake" }];
+
 beforeEach(() => {
+  targets = [{ type: "page", url: "about:blank", webSocketDebuggerUrl: "ws://fake" }];
   globalThis.WebSocket = FakeWS;
-  globalThis.fetch = async () => ({
-    json: async () => [{ type: "page", webSocketDebuggerUrl: "ws://fake" }],
-  });
+  globalThis.fetch = async () => ({ json: async () => targets });
 });
 
 afterEach(() => {
@@ -97,4 +98,29 @@ test("close 清理 pending", async () => {
   s.close();
   await assert.rejects(p, /closed/);
   assert.equal(FakeWS.last.closed, true);
+});
+
+test("默认过滤 edge:// 内置页面", async () => {
+  targets = [
+    { type: "page", url: "edge://sync-confirmation-dialog/", webSocketDebuggerUrl: "ws://dialog" },
+    { type: "page", url: "about:blank", webSocketDebuggerUrl: "ws://main" },
+  ];
+  const s = await connect(9333);
+  assert.equal(FakeWS.last.url, "ws://main");
+  s.close();
+});
+
+test("自定义 match 生效", async () => {
+  targets = [
+    { type: "page", url: "http://127.0.0.1:4173/other", webSocketDebuggerUrl: "ws://other" },
+    { type: "page", url: "http://127.0.0.1:4173/?bench=1", webSocketDebuggerUrl: "ws://bench" },
+  ];
+  const s = await connect(9333, (t) => (t.url ?? "").includes("bench=1"));
+  assert.equal(FakeWS.last.url, "ws://bench");
+  s.close();
+});
+
+test("没有匹配 target 时报错", async () => {
+  targets = [{ type: "page", url: "edge://settings/", webSocketDebuggerUrl: "ws://x" }];
+  await assert.rejects(connect(9333), /no matching page target/);
 });

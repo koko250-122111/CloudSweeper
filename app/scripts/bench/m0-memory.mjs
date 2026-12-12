@@ -28,7 +28,7 @@ function arg(name, fallback = null) {
 
 const mode = arg("mode", "node");
 const lasPath = arg("las");
-const outPath = arg("out", "docs/bench/m0-memory.json");
+const outPath = arg("out", "app/.test_bundles/bench/m0-memory.json");
 const url = arg("url", "http://127.0.0.1:4173/");
 const port = Number(arg("port", "9333"));
 const runs = Number(arg("runs", "1"));
@@ -112,6 +112,7 @@ async function runBrowserOnce() {
     await s.send("DOM.setFileInputFiles", { nodeId, files: [path.resolve(lasPath)] });
 
     const peak = { jsHeapBytes: 0, wasmBytes: 0, gpuBytes: 0, totalBytes: 0 };
+    const fixed = {};
     let marks = {};
     const deadline = Date.now() + 180000;
     while (Date.now() < deadline) {
@@ -126,6 +127,8 @@ async function runBrowserOnce() {
       peak.wasmBytes = Math.max(peak.wasmBytes, m.wasmBytes);
       peak.gpuBytes = Math.max(peak.gpuBytes, m.gpuBytes);
       peak.totalBytes = Math.max(peak.totalBytes, total);
+      if (marks["ingest.done"] !== undefined && !fixed.atIngestDone) fixed.atIngestDone = m;
+      if (marks["reviewable"] !== undefined && !fixed.atReviewable) fixed.atReviewable = m;
       if (
         marks["reviewable"] !== undefined &&
         marks["ingest.done"] !== undefined &&
@@ -133,7 +136,7 @@ async function runBrowserOnce() {
       ) {
         break;
       }
-      await new Promise((r) => setTimeout(r, 250));
+      await new Promise((r) => setTimeout(r, 100));
     }
     if (
       marks["reviewable"] === undefined ||
@@ -146,7 +149,7 @@ async function runBrowserOnce() {
     const metrics = await s.send("Performance.getMetrics");
     const heap = metrics.metrics.find((m) => m.name === "JSHeapUsedSize");
     const final = JSON.parse(await s.evaluate("JSON.stringify(window.__csBench.memory())"));
-    return { marks, peak, final, cdpJsHeapUsedSize: heap?.value ?? 0 };
+    return { marks, peak, fixed, final, cdpJsHeapUsedSize: heap?.value ?? 0 };
   } finally {
     s.close();
   }

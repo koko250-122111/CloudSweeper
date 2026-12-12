@@ -4,10 +4,19 @@
  * 用途：M0 测量脚本驱动浏览器取 first-frame / reviewable / 四项内存。
  */
 
-export async function connect(port = 9333) {
+function defaultMatch(target) {
+  const url = target.url ?? "";
+  return url.startsWith("http://") || url.startsWith("https://") || url === "about:blank";
+}
+
+/**
+ * match 用于过滤 page target：默认只接受 http(s) 与 about:blank，
+ * 跳过 edge://sync-confirmation-dialog 之类的内置页面，避免连错 target。
+ */
+export async function connect(port = 9333, match = defaultMatch) {
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  const page = list.find((t) => t.type === "page");
-  if (!page) throw new Error(`no page target on port ${port}`);
+  const page = list.find((t) => t.type === "page" && match(t));
+  if (!page) throw new Error(`no matching page target on port ${port}`);
 
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   let nextId = 1;

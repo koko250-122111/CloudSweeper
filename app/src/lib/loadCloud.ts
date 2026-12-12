@@ -1,14 +1,20 @@
+import { DEFAULT_DEMO_ID, demoById, type DemoId } from "./datasets";
 import type { CloudData, DemoMeta } from "./types";
 
 const DATA_BASE = new URL(import.meta.env.BASE_URL, window.location.href).href;
 const dataUrl = (name: string) => new URL(`data/${name}`, DATA_BASE).href;
 
+function abortError(): DOMException {
+  return new DOMException("已取消加载", "AbortError");
+}
+
 async function fetchWithProgress(
   url: string,
   fallbackTotal: number,
   onProgress?: (ratio: number, loaded: number, total: number) => void,
+  signal?: AbortSignal,
 ): Promise<ArrayBuffer> {
-  const res = await fetch(url, { cache: "force-cache" });
+  const res = await fetch(url, { cache: "force-cache", signal });
   if (!res.ok) throw new Error(`加载失败：HTTP ${res.status}`);
   const total = Number(res.headers.get("content-length")) || fallbackTotal;
   if (!res.body) {
@@ -37,18 +43,41 @@ async function fetchWithProgress(
 }
 
 export async function loadDemo(
+  id: DemoId = DEFAULT_DEMO_ID,
   onProgress?: (ratio: number, loaded: number, total: number) => void,
+  signal?: AbortSignal,
+  retryKey = 0,
 ): Promise<CloudData> {
-  const metaRes = await fetch(dataUrl("demo-public-v1.json"), { cache: "force-cache" });
-  if (!metaRes.ok) throw new Error("无法读取 demo-public-v1.json");
+  if (signal?.aborted) throw abortError();
+  const dataset = demoById(id);
+  const withRetry = (url: string) =>
+    retryKey > 0 ? `${url}${url.includes("?") ? "&" : "?"}retry=${retryKey}` : url;
+  const metaRes = await fetch(withRetry(dataUrl(dataset.metaFile)), { cache: "force-cache", signal });
+  if (!metaRes.ok) {
+    throw new Error(`数据集元数据缺失：${dataset.metaFile}（HTTP ${metaRes.status}）`);
+  }
+  const contentType = metaRes.headers.get("content-type") ?? "";
+  if (!contentType.includes("json")) {
+    throw new Error(`数据集元数据不可读：${dataset.metaFile} 返回了非 JSON 内容`);
+  }
   const meta = (await metaRes.json()) as DemoMeta;
   meta.sourceKind = "demo";
+  if (meta.bytesPerPoint !== 8) {
+    throw new Error(`不支持的点云布局：${meta.bytesPerPoint} 字节/点`);
+  }
+  if (signal?.aborted) throw abortError();
 
   const expectedBytes = meta.count * meta.bytesPerPoint;
-  const buffer = await fetchWithProgress(dataUrl("demo-public-v1.cloud"), expectedBytes, onProgress);
+  const buffer = await fetchWithProgress(
+    withRetry(dataUrl(dataset.cloudFile)),
+    expectedBytes,
+    onProgress,
+    signal,
+  );
   if (buffer.byteLength !== expectedBytes) {
     throw new Error(`点云大小不匹配：${buffer.byteLength} / ${expectedBytes}`);
   }
+  if (signal?.aborted) throw abortError();
 
   const count = meta.count;
   const positions = new Float32Array(count * 3);
@@ -78,7 +107,7 @@ export async function loadDemo(
     const z = u16[j + 2] * sz + qmin[2];
     positions[p + 2] = z;
     heightT[i] = Math.min(1, Math.max(0, (z - zMin) / zSpan));
-    intensity[i] = u8[i * meta.bytesPerPoint + 6];
+    intensity[i] = u8[i * 8 + 6];
   }
 
   // Geometry only; the WASM evidence worker fills candidates and HAG.

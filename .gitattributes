@@ -1,0 +1,5 @@
+# dist 是构建产物：按字节原样存取，禁止行尾转换。
+# 根因：autocrlf 让入库的 dist blob 带 CRLF，而 npm run build 每次产出 LF，
+# 于是重建后 git status 永远显示 dist 被修改。-text 关闭转换，
+# 配合一次性把 blob 归一为 LF（构建产物本身），重建即干净。
+app/dist/** -text

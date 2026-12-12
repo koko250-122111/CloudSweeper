@@ -178,7 +178,7 @@ Phase 2 的四项任务全部完成，并用 10M 级真实扫描做了端到端�
   - `cs_denoise_bg.wasm` 169.34 kB（gzip 61.19 kB）
 - `package.json` 版本已升至 **2.0.0**。
 
-> 说明：当前工作目录不是 git 仓库（`Is a git repository: false`），因此无法执行 `git tag v2.0`。版本号已在 `app/package.json` 固化；如需要真实 git tag，需先初始化仓库并提交，另行确认。
+> 说明：当前工作目录已是 git 仓库并发布到 GitHub；`main` @ `dcd51be`（代码基线 `9bab05a`，README 直达链接提交 `dcd51be`）。仍未创建 `v2.0` tag/release，版本由 `app/package.json` 2.0.0 + 提交固化；如需要真实 tag，另行确认。
 
 ---
 
@@ -200,3 +200,20 @@ Phase 2 的四项任务全部完成，并用 10M 级真实扫描做了端到端�
 - 文档与引导语已同步到 v2.0 语义：README、ARCHITECTURE、产品介绍与帮助页。
 
 **B 计划 v2.0 · 封板。**
+
+---
+
+## 附录：发布与分发状态（2026-11-26 晚）
+
+前 9 节是 B 内核回归口径；线上发布与外部状态以本节为准。
+
+| 项目 | 状态 |
+| --- | --- |
+| Qoder Sites | https://cloudsweeper-2moe6xg7942.qoder.zone/ 已发布三数据集版本：LA 城市航测（默认）/ 脱敏 10M 实扫 / 50K 切片 |
+| 10M 直达 | https://cloudsweeper-2moe6xg7942.qoder.zone/?dataset=indoor-10m 已上线：1,301,044 展示点，6 处候选，HAG 0.05 / 3.15 / 5.45 m，无 RGB |
+| 50K 直达 | https://cloudsweeper-2moe6xg7942.qoder.zone/?dataset=slice-50k 已上线：50,000 展示点（D0 局部切片） |
+| GitHub | `main` @ `dcd51be`（v2.0 代码基线 `9bab05a`；无 tag/release） |
+| 天池帖子 | https://tianchi.aliyun.com/forum/post/1108966 已补入 10M 直达链接并修正旧 USGS 文案；服务端 `gmtModified=2026-11-26 21:12:43` |
+| 数据边界 | 10M / 50K 脱敏资源只存在于本地与 Qoder Sites，被 `.gitignore` 排除；GitHub 不含私有扫描或脱敏资源 |
+
+验证口令：Qoder Sites 发布 `published=true`；GitHub 推送 `9bab05a..dcd51be` 且远端与本地一致；天池改动经服务端回读与公开页复核。

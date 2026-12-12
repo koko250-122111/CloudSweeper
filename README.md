@@ -60,6 +60,7 @@ Rust/WASM 精确证据初筛、8 Worker 多核并发、逐点 HAG 离地分层�
 - 工作台首页：https://cloudsweeper-2moe6xg7942.qoder.zone/
 - **千万级实扫场景一键直达**：https://cloudsweeper-2moe6xg7942.qoder.zone/?dataset=indoor-10m
   无需手动导入，直接加载 1,301,044 展示点与 HAG 离地分层演示。
+- 50K 快速切片直达：https://cloudsweeper-2moe6xg7942.qoder.zone/?dataset=slice-50k
 
 ## 快速开始
 
@@ -153,6 +154,12 @@ flowchart LR
 - Phase 1 / Phase 2 对比、HAG 指令精度、指令拦截、重筛与高度层回归：[B_PLAN_FINAL_REPORT.md](B_PLAN_FINAL_REPORT.md)
 - 截图：[docs/screenshots](docs/screenshots)
 - 内核源码、构建与测试：[core/README.md](core/README.md)
+
+## 项目状态（2026-11-26）
+
+- 线上工作台已发布 LA / 脱敏 10M / 50K 三数据集版本，直达链接见「在线体验」。
+- 源码：GitHub `main` @ `dcd51be`（v2.0 代码基线 `9bab05a`；无 tag/release）。
+- 参赛帖：天池 [1108966](https://tianchi.aliyun.com/forum/post/1108966) 已同步 10M 直达链接与最新隐私口径。
 
 ## 许可
 

@@ -63,6 +63,8 @@ export interface DemoMeta {
   floorZ: number;
   zOffset?: number;
   voxelSize: number;
+  preset?: "dense_indoor" | "sparse_aerial";
+  defaultColorMode?: ColorMode;
   candidates: CandidateMeta[];
   presentation?: Record<
     string,

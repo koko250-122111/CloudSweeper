@@ -109,3 +109,6 @@ export function toSerializedError(error: unknown): SerializedCsError {
 export function fromSerializedError(error: SerializedCsError): CsError {
   return new CsError(error.code, error.message, error.detail);
 }
+
+// typecheck-gate probe (temporary, will be reverted)
+export const TYPE_GATE_PROBE: number = "not-a-number";

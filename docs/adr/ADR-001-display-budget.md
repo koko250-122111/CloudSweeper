@@ -50,9 +50,13 @@ v2 的 1.3M 是这份数据的巧合，不是系统属性。
 | 术语 | 定义 | 测量点 | 含义 |
 | --- | --- | --- | --- |
 | **first-frame（首帧）** | 第一个 `requestAnimationFrame` 内 `renderer.render()` 返回且 `renderer.info.render.points > 0` | `performance.mark("first-frame")` | **可看**：可旋转 / 平移 / 缩放 / 切换着色 |
-| **reviewable（可审阅）** | 候选合并完成 + HAG 高度层生成 + `EditStore` 可写 + 导出与指令可用 | `performance.mark("reviewable")` | **可操作**：可清理 / 裁剪 / 指令 / 撤销 / 导出 |
+| **reviewable（可审阅）** | 候选合并完成 + HAG 高度层生成 + `EditStore` 可写 + 导出与指令可用 + **首帧已渲染**（定位/预览依赖已渲染视图） | `performance.mark("reviewable")` | **可操作**：可清理 / 裁剪 / 指令 / 撤销 / 导出 |
 
 v2 的 3.17 s 属于「解析 + 初筛」，**既不是 first-frame 也不是 reviewable**；README 原文写「从打开到可审阅 3.17 秒」与本定义冲突，必须改。
+
+顺序约束：`first-frame <= reviewable` 必须成立。原因：viewer 在候选合并完成后才创建，首帧必然晚于候选合并；
+reviewable 又要求首帧已渲染，因此两者顺序固定。若实现里 reviewable 早于 first-frame，说明 reviewable 标记点错误
+（例如在 viewer 构造后立刻标记），必须修正标记点而不是改定义迁就数字。
 
 ## 预览期（first-frame 之后、reviewable 之前）禁用清单
 

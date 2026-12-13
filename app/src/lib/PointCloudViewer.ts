@@ -139,6 +139,7 @@ type CropRegion = RectRegion | PolyRegion;
 export interface ViewerCallbacks {
   onState: (state: ViewerState) => void;
   onCrop: (state: CropState | null) => void;
+  onFirstFrame?: () => void;
 }
 
 function easeInOutCubic(t: number) {
@@ -177,6 +178,8 @@ export class PointCloudViewer {
 
   private aliveCount: number;
   private deletedCount = 0;
+  private firstFrameSent = false;
+  private memoryBytesCache: number | null = null;
   private candidateAlive: Record<number, number> = {};
 
   private cropMode: CropMode | null = null;
@@ -375,6 +378,10 @@ export class PointCloudViewer {
 
     this.controls.update();
     this.renderer.render(this.scene, this.activeCamera);
+    if (!this.firstFrameSent) {
+      this.firstFrameSent = true;
+      this.callbacks.onFirstFrame?.();
+    }
   };
 
   private handleResize = () => {
@@ -772,6 +779,22 @@ export class PointCloudViewer {
     let j = 0;
     for (let i = 0; i < this.data.count; i++) if (!this.data.alive[i]) out[j++] = i;
     return out;
+  }
+
+  /** GPU buffer 估算：按 scene 内所有 attribute 的字节数累加（three.js 不统计 attribute 字节）。结果缓存，避免高频轮询拖慢主线程。 */
+  memoryBytes(): number {
+    if (this.memoryBytesCache !== null) return this.memoryBytesCache;
+    let bytes = 0;
+    this.scene.traverse((obj) => {
+      const geometry = (obj as THREE.Mesh).geometry;
+      if (!geometry) return;
+      for (const name of Object.keys(geometry.attributes)) {
+        const attribute = geometry.attributes[name];
+        if (attribute?.array?.byteLength) bytes += attribute.array.byteLength;
+      }
+    });
+    this.memoryBytesCache = bytes;
+    return bytes;
   }
 
   getStats(): ViewerState {

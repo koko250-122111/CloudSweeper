@@ -87,6 +87,26 @@ UI 必须显示「正在加载 x%」，且在 reviewable 之前不显示候选�
 | 撤销栈 | ≈62 MB/栈 | ≤4 MB | >16 MB |
 | 编辑（删 10 万点） | 未测 | ≤16 ms | >50 ms |
 
+### v2 实测基线（PR #5，Edge headless，10M LAS 334 MB，2026-12-13）
+
+| 指标 | 实测（3 次） |
+| --- | --- |
+| parse（ingest.start → ingest.done） | 2322 / 2375 / 2347 ms |
+| first-frame | ≈3.05 s（+3054 ~ +3119 ms） |
+| reviewable | ≈3.06 s（+3057 ~ +3121 ms） |
+| GC 后 @reviewable 合计 | ≈296 MiB（JS 99 + WASM 165–167 + GPU 32） |
+
+**结论：first-frame ≈3.05 s 已超过本表 3.0 s 失败阈值，当前不达标**（不是“接近目标”）。
+因此 CS-305（摄取 Worker + 预览节点）的定位从“优化”改为“修缺陷”，优先级不低于 CS-301。
+
+测量方法（比较时必须同方法）：
+
+- 运行时：Edge headless，`--enable-precise-memory-info --js-flags=--expose-gc`。
+- 内存：固定点（ingest.done / reviewable）先强制 GC 再读；采样峰值仅作参考。
+- 合计口径：主线程 JS + WASM + GPU attribute 字节，**不含 worker JS 堆与 File 缓冲**，是下限；
+  与 1.2 GB 目标只能在同一方法下比较。
+- parse 读数含 GC 仪器开销（约 0.3 s），与无 GC 的读数、Electron 运行时的 v2 读数都不可直接比较。
+
 ## 真实数据校准（本机已核实，M0 直接用，不必先写合成器）
 
 | 文件 | 点数 | 格式 | recordLength | 范围 (m) | diag | diag/2400 | 是否触发 0.8 m 上限 |
